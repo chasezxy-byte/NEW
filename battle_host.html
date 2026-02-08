@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Host Battle Control</title>
+    <link href="https://fonts.googleapis.com/css2?family=Bokor&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --khmer-font: 'Bokor', cursive;
+            --number-font: 'Arial', sans-serif;
+        }
+
+        body {
+            font-family: var(--khmer-font);
+            background-color: #1e272e;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            text-align: center;
+        }
+
+        .container {
+            background: #2f3542;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            width: 80%;
+            max-width: 600px;
+        }
+
+        .status-display {
+            font-size: 32px;
+            margin-bottom: 20px;
+            color: #f1c40f;
+            min-height: 45px;
+        }
+
+        .battle-log {
+            background: #1e2124;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: left;
+            font-family: var(--number-font);
+            font-size: 18px;
+            margin-bottom: 30px;
+            border-left: 5px solid #3498db;
+        }
+
+        .btn-start {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 24px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-family: var(--khmer-font);
+            box-shadow: 0 4px 0 #1e8449;
+        }
+
+        .btn-start:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #1e8449;
+        }
+
+        .btn-reset {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin-top: 20px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .penalty-timer {
+            font-size: 60px;
+            color: #e67e22;
+            font-family: var(--number-font);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>ការគ្រប់គ្រងការប្រកួត (Host)</h1>
+        
+        <div id="status" class="status-display">រង់ចាំការចាប់ផ្តើម...</div>
+        
+        <div id="penalty-display" class="penalty-timer"></div>
+
+        <div class="battle-log" id="log">
+            <strong>កំណត់ត្រាប្រកួត៖</strong><br>
+            - មិនទាន់មានសកម្មភាព
+        </div>
+
+        <button class="btn-start" onclick="startBattle()">ចាប់ផ្តើមការប្រកួត</button>
+        <br>
+        <button class="btn-reset" onclick="resetAll()">កំណត់ឡើងវិញ</button>
+    </div>
+
+    <script>
+        let battleActive = false;
+        let startTime = 0;
+        let penaltyActive = false;
+        let penaltyTimeout;
+
+        function startBattle() {
+            resetAll();
+            battleActive = true;
+            document.getElementById('status').innerText = "ត្រៀមខ្លួន...";
+            
+            // Random delay between 2 and 5 seconds
+            const randomDelay = Math.floor(Math.random() * 3000) + 2000;
+            startTime = Date.now() + randomDelay;
+
+            // Notify everyone battle is starting
+            localStorage.setItem('battle_state', JSON.stringify({
+                status: 'WAITING',
+                startTime: startTime
+            }));
+
+            setTimeout(() => {
+                if(battleActive) {
+                    document.getElementById('status').innerText = "ចុចឥឡូវនេះ (GO!)";
+                }
+            }, randomDelay);
+        }
+
+        function resetAll() {
+            battleActive = false;
+            penaltyActive = false;
+            clearTimeout(penaltyTimeout);
+            document.getElementById('status').innerText = "រង់ចាំការចាប់ផ្តើម...";
+            document.getElementById('log').innerHTML = "<strong>កំណត់ត្រាប្រកួត៖</strong><br>";
+            document.getElementById('penalty-display').innerText = "";
+            localStorage.removeItem('battle_click');
+            localStorage.setItem('battle_state', JSON.stringify({ status: 'IDLE' }));
+        }
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'battle_click' && e.newValue) {
+                const clickData = JSON.parse(e.newValue);
+                handleBuzzer(clickData);
+            }
+        });
+
+        function handleBuzzer(clickData) {
+            const now = clickData.time;
+            const log = document.getElementById('log');
+
+            // 1. CLICKED BEFORE 0 (LOSE)
+            if (now < startTime) {
+                log.innerHTML += `<div style="color:#ff4757">ក្រុមទី ${clickData.team}: ចាញ់! (ចុចមុន 0)</div>`;
+                document.getElementById('status').innerText = `ក្រុមទី ${clickData.team} ចាញ់!`;
+                startPenaltyCountdown(clickData.team === "1" ? "2" : "1");
+                battleActive = false;
+            } 
+            
+            // 2. CLICKED AFTER 0 (WIN)
+            else if (battleActive && !penaltyActive) {
+                const diff = ((now - startTime) / 1000).toFixed(3);
+                log.innerHTML += `<div style="color:#2ed573">ក្រុមទី ${clickData.team}: ឈ្នះ! (${diff}s)</div>`;
+                document.getElementById('status').innerText = `ក្រុមទី ${clickData.team} ឈ្នះសិទ្ធិឆ្លើយ!`;
+                battleActive = false;
+                localStorage.setItem('battle_result', JSON.stringify({ winner: clickData.team }));
+            }
+
+            // 3. PENALTY PHASE CLICK
+            else if (penaltyActive) {
+                log.innerHTML += `<div style="color:#2ed573">ក្រុមទី ${clickData.team}: ឆ្លើយតបក្នុងពេលកំណត់!</div>`;
+                document.getElementById('status').innerText = `ក្រុមទី ${clickData.team} ឈ្នះសិទ្ធិឆ្លើយ!`;
+                stopPenalty();
+            }
+        }
+
+        function startPenaltyCountdown(team) {
+            penaltyActive = true;
+            let count = 5;
+            document.getElementById('status').innerText = `ក្រុមទី ${team} មាន 5 វិនាទីដើម្បីចុច!`;
+            document.getElementById('penalty-display').innerText = count;
+
+            const interval = setInterval(() => {
+                count--;
+                if (count > 0 && penaltyActive) {
+                    document.getElementById('penalty-display').innerText = count;
+                } else {
+                    clearInterval(interval);
+                    if (penaltyActive) {
+                        document.getElementById('status').innerText = "ផុតកំណត់! គ្មានអ្នកឈ្នះ";
+                        document.getElementById('penalty-display').innerText = "X";
+                        penaltyActive = false;
+                    }
+                }
+            }, 1000);
+        }
+
+        function stopPenalty() {
+            penaltyActive = false;
+            document.getElementById('penalty-display').innerText = "✓";
+        }
+    </script>
+</body>
+</html>

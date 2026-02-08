@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Student View - ការប្រកួតចំណេះដឹង</title>
+    <link href="https://fonts.googleapis.com/css2?family=Bokor&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --khmer-font: 'Bokor', cursive;
+            --number-font: 'Arial', sans-serif;
+            --accent-color: #f39c12;
+            --danger-color: #e74c3c;
+            --success-color: #27ae60;
+        }
+
+        * { 
+            box-sizing: border-box; 
+            touch-action: manipulation; 
+        }
+        
+        body { 
+            margin: 0; 
+            background-color: #f0f2f5; 
+            display: flex; 
+            flex-direction: column; 
+            height: 100vh; 
+            font-family: var(--khmer-font);
+            overflow: hidden;
+        }
+
+        #login-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #2c3e50;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 99999;
+        }
+
+        #login-overlay h2 {
+            margin-bottom: 20px;
+            font-size: 28px;
+        }
+
+        #team-code-input {
+            padding: 15px;
+            font-size: 24px;
+            border-radius: 8px;
+            border: none;
+            margin-bottom: 20px;
+            text-align: center;
+            width: 220px;
+            text-transform: lowercase;
+        }
+
+        #login-btn {
+            padding: 12px 40px;
+            background: var(--accent-color);
+            border: none;
+            color: white;
+            font-size: 22px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: var(--khmer-font);
+        }
+
+        #login-error {
+            color: #ff4d4d;
+            margin-top: 15px;
+            font-size: 18px;
+        }
+
+        .page-header {
+            text-align: center;
+            padding: 10px;
+            color: #4a4a4a;
+            font-size: 18px;
+            background: white;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .main-layout { 
+            display: flex; 
+            flex: 1; 
+            overflow: hidden; 
+        }
+
+        .sidebar {
+            width: 120px;
+            border-right: 1px solid #ccc;
+            overflow-y: scroll;
+            background: #fdfdfd;
+            padding: 5px;
+        }
+
+        .grid { 
+            display: grid; 
+            grid-template-columns: repeat(2, 1fr); 
+            gap: 2px; 
+        }
+
+        .q-btn {
+            background: #fff; 
+            border: 1px solid #ddd;
+            font-family: var(--number-font);
+            font-size: 12px; 
+            padding: 6px 0; 
+            text-align: center;
+            color: #ccc;
+        }
+
+        .q-btn.active { 
+            background: var(--accent-color); 
+            color: white; 
+            border-color: #d35400;
+        }
+
+        .content { 
+            flex: 1; 
+            padding: 20px; 
+            background: white; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            position: relative;
+        }
+
+        #team-banner {
+            font-size: 22px;
+            font-weight: bold;
+            color: #2980b9;
+            margin-bottom: 5px;
+        }
+
+        #display-q-text { 
+            font-size: 22px; 
+            margin-bottom: 15px; 
+            text-align: center;
+            color: #333;
+            min-height: 50px;
+        }
+
+        .options-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .option-item {
+            font-size: 18px;
+            padding: 10px;
+            background: #f8f9fa;
+            border: 1px solid #eee;
+            border-radius: 5px;
+        }
+
+        #display-answer {
+            font-size: 24px;
+            color: #d35400;
+            font-weight: bold;
+            margin-top: 15px;
+            display: none;
+            text-align: center;
+            border-top: 2px dashed #f39c12;
+            padding-top: 10px;
+            width: 100%;
+        }
+
+        #buzzer-container {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        #countdown-display {
+            font-family: var(--number-font);
+            font-size: 60px;
+            font-weight: bold;
+            color: var(--danger-color);
+            height: 70px;
+        }
+
+        .buzzer-round {
+            width: 180px;
+            height: 180px;
+            background: radial-gradient(circle, #ff4d4d, #b30000);
+            color: white;
+            border: 10px solid #2c3e50;
+            border-radius: 50%;
+            font-size: 32px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 10px 0 #660000;
+            transition: all 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .buzzer-round:active {
+            transform: translateY(5px);
+            box-shadow: 0 5px 0 #660000;
+        }
+
+        .buzzer-round.disqualified {
+            background: #95a5a6 !important;
+            box-shadow: 0 10px 0 #7f8c8d !important;
+            cursor: not-allowed;
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        #status-message {
+            margin-top: 15px;
+            font-size: 24px;
+            font-weight: bold;
+            height: 35px;
+        }
+
+        .timer-panel {
+            position: absolute; 
+            bottom: 20px; 
+            right: 20px;
+            background: rgba(255,255,255,0.95);
+            padding: 10px;
+            border: 2px solid #333;
+            border-radius: 12px;
+            text-align: center;
+            width: 100px;
+            z-index: 9999;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            cursor: move;
+            touch-action: none;
+        }
+
+        .timer-display {
+            font-family: var(--number-font);
+            font-size: 40px;
+            font-weight: bold;
+            color: #000;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="login-overlay">
+    <h2>សូមបញ្ចូលលេខកូដក្រុម</h2>
+    <input type="text" id="team-code-input" placeholder="ca01 ឬ ca02" maxlength="4">
+    <button id="login-btn" onclick="joinGame()">ចូលរួម</button>
+    <div id="login-error"></div>
+</div>
+
+<div class="page-header">ការប្រកួតចំណេះភូមិសាស្ត្រជាតិខ្មែរ លើកទី១</div>
+
+<div class="main-layout">
+    <div class="sidebar">
+        <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="content">
+        <div id="team-banner">កំពុងរង់ចាំ...</div>
+        <div id="display-q-text">សូមរង់ចាំសំណួរពីគណៈកម្មការ...</div>
+        
+        <div id="display-options" class="options-container"></div>
+        <div id="display-answer"></div>
+
+        <div id="buzzer-container">
+            <div id="countdown-display"></div>
+            <button id="buzzer-btn" class="buzzer-round">BUZZ</button>
+            <div id="status-message"></div>
+        </div>
+
+        <div id="draggable-timer" class="timer-panel">
+            <div style="font-size: 9px; color: #777; font-family: Arial; margin-bottom: 2px;">DRAG HERE</div>
+            <div class="timer-display" id="display-timer">00</div>
+        </div>
+    </div>
+</div>
+
+<script src="questions.js"></script>
+<script>
+    // --- FIREBASE CONFIGURATION ---
+    // IMPORTANT: Use the exact same config object you used in index.html
+    const firebaseConfig = {
+        apiKey: "IzaSyCVogi0AGgg8rSGiItRddO4a7tXjjylGac",
+        authDomain: "reaction-test-9b0c6.firebaseapp.com",
+        databaseURL: "https://reaction-test-9b0c6-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "reaction-test-9b0c6",
+        storageBucket: "reaction-test-9b0c6.firebasestorage.app",
+        messagingSenderId: "682812857768",
+        appId: "1:682812857768:web:20dc9a705f0f4efdb0d19d"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const grid = document.getElementById('grid');
+    const qText = document.getElementById('display-q-text');
+    const optArea = document.getElementById('display-options');
+    const aText = document.getElementById('display-answer');
+    const timerDisplay = document.getElementById('display-timer');
+    const buzzerBtn = document.getElementById('buzzer-btn');
+    const countdownView = document.getElementById('countdown-display');
+    const statusMsg = document.getElementById('status-message');
+    const teamBanner = document.getElementById('team-banner');
+
+    let myTeam = "";
+    let isDisqualified = false;
+    let countdownVal = -1;
+
+    // 1. LOGIN SYSTEM
+    function joinGame() {
+        const input = document.getElementById('team-code-input').value.toLowerCase();
+        const error = document.getElementById('login-error');
+
+        if (input === "ca01") {
+            myTeam = "Team 1";
+        } else if (input === "ca02") {
+            myTeam = "Team 2";
+        } else {
+            error.innerText = "លេខកូដមិនត្រឹមត្រូវ! (ca01 ឬ ca02)";
+            return;
+        }
+
+        document.getElementById('login-overlay').style.display = 'none';
+        teamBanner.innerText = "ក្រុមរបស់អ្នកគឺ៖ " + myTeam;
+    }
+
+    // 2. GENERATE QUESTION LIST
+    for (let i = 1; i <= 350; i++) {
+        let btn = document.createElement('div');
+        btn.className = 'q-btn';
+        btn.id = 'btn-' + i;
+        btn.innerText = i;
+        grid.appendChild(btn);
+    }
+
+    // 3. BUZZER LOGIC
+    buzzerBtn.onclick = function() {
+        if (isDisqualified) return;
+
+        // EARLY BUZZ
+        if (countdownVal > 0) {
+            isDisqualified = true;
+            this.classList.add('disqualified');
+            statusMsg.innerText = "អស់សិទ្ធិឆ្លើយ (Early Buzz!)";
+            statusMsg.style.color = "var(--danger-color)";
+        } 
+        // VALID BUZZ
+        else if (countdownVal === 0) {
+            // Check if someone already won in the cloud
+            db.ref('buzzer_winner').transaction((currentData) => {
+                if (currentData === null) {
+                    return { team: myTeam, time: Date.now() };
+                } else {
+                    return; // Someone already buzzed
+                }
+            }, (error, committed, snapshot) => {
+                if (committed) {
+                    statusMsg.innerText = "អ្នកបានចុចមុនគេ!";
+                    statusMsg.style.color = "var(--success-color)";
+                } else {
+                    statusMsg.innerText = "អ្នកផ្សេងចុចមុនបាត់ហើយ!";
+                    statusMsg.style.color = "var(--danger-color)";
+                }
+            });
+        }
+    };
+
+    // 4. CLOUD SYNC
+    db.ref('quiz_sync').on('value', (snapshot) => {
+        const data = snapshot.val();
+        if(!data) return;
+        
+        document.querySelectorAll('.q-btn').forEach(b => b.classList.remove('active'));
+        const activeBtn = document.getElementById('btn-' + data.id);
+        if (activeBtn) activeBtn.classList.add('active');
+        
+        qText.innerText = data.question;
+        optArea.innerHTML = '';
+        if (data.options) {
+            data.options.forEach((opt, index) => {
+                const div = document.createElement('div');
+                div.className = 'option-item';
+                div.innerText = String.fromCharCode(65 + index) + ". " + opt;
+                optArea.appendChild(div);
+            });
+        }
+
+        if (data.showAnswer) {
+            if (typeof questionsData !== 'undefined' && questionsData[data.id]) {
+                aText.innerText = "ចម្លើយ៖ " + questionsData[data.id].a;
+                aText.style.display = 'block';
+            }
+        } else {
+            aText.style.display = 'none';
+        }
+        
+        resetBuzzerState();
+    });
+
+    db.ref('quiz_timer_sync').on('value', (snapshot) => {
+        if(snapshot.exists()) timerDisplay.innerText = snapshot.val();
+    });
+
+    db.ref('buzzer_countdown').on('value', (snapshot) => {
+        countdownVal = snapshot.val();
+        if (countdownVal === 3) resetBuzzerState();
+        
+        if (countdownVal > 0) {
+            countdownView.innerText = countdownVal;
+        } else if (countdownVal === 0) {
+            countdownView.innerText = "GO!";
+        } else {
+            countdownView.innerText = "";
+        }
+    });
+
+    function resetBuzzerState() {
+        isDisqualified = false;
+        buzzerBtn.classList.remove('disqualified');
+        statusMsg.innerText = "";
+    }
+
+    // 5. TOUCH DRAG LOGIC
+    const dragItem = document.getElementById("draggable-timer");
+    let active = false, currentX, currentY, initialX, initialY, xOffset = 0, yOffset = 0;
+
+    dragItem.addEventListener("touchstart", (e) => {
+        initialX = e.touches[0].clientX - xOffset;
+        initialY = e.touches[0].clientY - yOffset;
+        if (e.target === dragItem || dragItem.contains(e.target)) active = true;
+    }, false);
+
+    document.addEventListener("touchend", () => {
+        initialX = currentX; initialY = currentY; active = false;
+    }, false);
+
+    document.addEventListener("touchmove", (e) => {
+        if (active) {
+            e.preventDefault();
+            currentX = e.touches[0].clientX - initialX;
+            currentY = e.touches[0].clientY - initialY;
+            xOffset = currentX; yOffset = currentY;
+            dragItem.style.transform = `translate3d(${currentX}px, ${currentY}px, 0)`;
+        }
+    }, false);
+</script>
+</body>
+</html>

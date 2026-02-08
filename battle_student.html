@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Battle Display</title>
+    <link href="https://fonts.googleapis.com/css2?family=Bokor&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --khmer-font: 'Bokor', cursive;
+            --number-font: 'Arial', sans-serif;
+            --bg-blue: #1a4a8e;
+            --win-green: #27ae60;
+            --lose-red: #e74c3c;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-blue);
+            color: white;
+            font-family: var(--khmer-font);
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            text-align: center;
+        }
+
+        .container {
+            width: 85%;
+            max-width: 1000px;
+            background: white;
+            border-radius: 40px;
+            padding: 60px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            color: #333;
+            transition: all 0.5s ease;
+        }
+
+        .battle-title {
+            font-size: 50px;
+            margin-bottom: 30px;
+            color: var(--bg-blue);
+        }
+
+        .status-msg {
+            font-size: 45px;
+            margin: 40px 0;
+            min-height: 60px;
+        }
+
+        /* Large visual timer for the 5s penalty */
+        .penalty-countdown {
+            font-family: var(--number-font);
+            font-size: 180px;
+            font-weight: bold;
+            color: #e67e22;
+            line-height: 1;
+            display: none;
+        }
+
+        /* Result display */
+        .result-overlay {
+            font-size: 70px;
+            font-weight: bold;
+            display: none;
+            animation: bounceIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); opacity: 1; }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); }
+        }
+
+        .team-1-text { color: var(--lose-red); }
+        .team-2-text { color: #3498db; }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="main-box">
+        <div class="battle-title" id="title">ការប្រកួតប្រតិកម្មរហ័ស</div>
+        
+        <div class="status-msg" id="status">រង់ចាំការចាប់ផ្តើមពីគណៈកម្មការ...</div>
+        
+        <div id="penalty-timer" class="penalty-countdown">5</div>
+        
+        <div id="result" class="result-overlay"></div>
+    </div>
+
+    <script>
+        const statusText = document.getElementById('status');
+        const penaltyTimer = document.getElementById('penalty-timer');
+        const resultDisplay = document.getElementById('result');
+        const titleText = document.getElementById('title');
+        const mainBox = document.getElementById('main-box');
+
+        let penaltyInterval;
+
+        window.addEventListener('storage', (e) => {
+            // Handle State Changes
+            if (e.key === 'battle_state') {
+                const state = JSON.parse(e.newValue);
+                
+                if (state.status === 'WAITING') {
+                    resetDisplay();
+                    statusText.innerText = "ត្រៀមខ្លួន... កុំទាន់ចុច!";
+                    statusText.style.color = "#d35400";
+                    
+                    // Set timeout for the "GO" visual
+                    const delay = state.startTime - Date.now();
+                    setTimeout(() => {
+                        statusText.innerText = "ចុចឥឡូវនេះ (GO!)";
+                        statusText.style.color = "#27ae60";
+                    }, delay);
+                }
+
+                if (state.status === 'IDLE') {
+                    resetDisplay();
+                }
+            }
+
+            // Handle Buzzer Clicks
+            if (e.key === 'battle_click') {
+                const clickData = JSON.parse(e.newValue);
+                const state = JSON.parse(localStorage.getItem('battle_state'));
+                
+                if (clickData.time < state.startTime) {
+                    showEarlyFail(clickData.team);
+                } else {
+                    showWinner(clickData.team);
+                }
+            }
+        });
+
+        function showEarlyFail(failedTeam) {
+            statusText.style.display = 'none';
+            const secondTeam = (failedTeam === "1") ? "2" : "1";
+            
+            titleText.innerText = `ក្រុមទី ${failedTeam} ចុចមុនកំណត់!`;
+            titleText.style.color = "red";
+            
+            // Start 5s countdown for the other team
+            penaltyTimer.style.display = 'block';
+            let count = 5;
+            penaltyTimer.innerText = count;
+
+            clearInterval(penaltyInterval);
+            penaltyInterval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    penaltyTimer.innerText = count;
+                } else {
+                    clearInterval(penaltyInterval);
+                    if (penaltyTimer.style.display !== 'none') {
+                        penaltyTimer.innerText = "X";
+                        statusText.innerText = "អស់ពេល!";
+                        statusText.style.display = 'block';
+                    }
+                }
+            }, 1000);
+        }
+
+        function showWinner(team) {
+            clearInterval(penaltyInterval);
+            statusText.style.display = 'none';
+            penaltyTimer.style.display = 'none';
+            
+            titleText.innerText = "យើងរកឃើញអ្នកឈ្នះហើយ!";
+            titleText.style.color = "#27ae60";
+            
+            resultDisplay.innerText = `ក្រុមទី ${team} ឈ្នះសិទ្ធិឆ្លើយ!`;
+            resultDisplay.style.display = 'block';
+            resultDisplay.style.color = (team === "1") ? "#e74c3c" : "#3498db";
+        }
+
+        function resetDisplay() {
+            clearInterval(penaltyInterval);
+            statusText.style.display = 'block';
+            statusText.innerText = "រង់ចាំការចាប់ផ្តើម...";
+            statusText.style.color = "#333";
+            penaltyTimer.style.display = 'none';
+            resultDisplay.style.display = 'none';
+            titleText.innerText = "ការប្រកួតប្រតិកម្មរហ័ស";
+            titleText.style.color = "#1a4a8e";
+        }
+    </script>
+</body>
+</html>
